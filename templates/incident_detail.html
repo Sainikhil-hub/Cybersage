@@ -1,0 +1,534 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.incident_id }} Investigation{% endblock %}
+{% block page_title %}AI Investigation — {{ incident.incident_id }}{% endblock %}
+
+{% block content %}
+<!-- Top Header & Action Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="mono fs-5 fw-bold text-primary">{{ incident.incident_id }}</span>
+            <button type="button" class="btn btn-sm btn-light border py-0 px-2" data-copy-text="{{ incident.incident_id }}" data-copy-label="Incident ID copied">
+                <i class="bi bi-copy"></i>
+            </button>
+            <span class="cs-badge badge-sev-{{ incident.severity|lower }}">{{ incident.severity }}</span>
+            <span class="cs-badge badge-status badge-status-{{ incident.status|lower }}">{{ incident.status }}</span>
+            {% if incident.is_simulated %}
+            <span class="cs-badge badge-status">Simulated Data</span>
+            {% endif %}
+        </div>
+        <h3 class="fw-bold mb-1">{{ incident.title }}</h3>
+        <div class="small text-secondary">{{ incident.category }} &bull; Logged <span class="mono">{{ incident.timestamp }}</span></div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{{ url_for('agent.analyze_incident', incident_pk=incident.id) }}" data-cs-loading="Recalling Hindsight memories & generating AI analysis...">
+            <input type="hidden" name="use_memory" value="1">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-stars me-1"></i>Analyze with Hindsight Memory
+            </button>
+        </form>
+        <form method="post" action="{{ url_for('agent.analyze_incident', incident_pk=incident.id) }}" data-cs-loading="Running baseline AI analysis without past memory...">
+            <input type="hidden" name="use_memory" value="0">
+            <button type="submit" class="btn btn-outline-secondary">
+                Run Baseline (No Memory)
+            </button>
+        </form>
+        <a href="{{ url_for('agent.investigation_hub', incident_pk=incident.id) }}" class="btn btn-outline-primary">
+            <i class="bi bi-columns-gap me-1"></i>Compare Before / After
+        </a>
+    </div>
+</div>
+
+<!-- 4-Step Learning Progress Strip -->
+{% set has_analysis = latest_analysis is not none %}
+{% set has_recall = latest_analysis and latest_analysis.recalled_memories %}
+{% set is_retained = memory_events | selectattr('operation', 'equalto', 'RETAIN') | selectattr('status', 'equalto', 'SUCCESS') | list | length > 0 %}
+<div class="cs-progress-strip mb-4">
+    <div class="cs-progress-step done">
+        <i class="bi bi-check-circle-fill fs-6"></i>
+        <div><strong>1. Incident Logged</strong><div class="text-secondary" style="font-size: 0.74rem;">Details saved</div></div>
+    </div>
+    <div class="cs-progress-step {% if has_analysis %}done{% endif %}">
+        <i class="bi {% if has_analysis %}bi-check-circle-fill{% else %}bi-circle{% endif %} fs-6"></i>
+        <div><strong>2. AI Analyzed</strong><div class="text-secondary" style="font-size: 0.74rem;">{% if has_analysis %}Triage complete{% else %}Run AI above{% endif %}</div></div>
+    </div>
+    <div class="cs-progress-step {% if has_recall %}done{% endif %}">
+        <i class="bi {% if has_recall %}bi-check-circle-fill{% else %}bi-circle{% endif %} fs-6"></i>
+        <div><strong>3. Past Memory Used</strong><div class="text-secondary" style="font-size: 0.74rem;">{% if has_recall %}{{ latest_analysis.recalled_memories|length }} case(s) recalled{% else %}Needs prior case{% endif %}</div></div>
+    </div>
+    <div class="cs-progress-step {% if is_retained %}done{% endif %}">
+        <i class="bi {% if is_retained %}bi-check-circle-fill{% else %}bi-circle{% endif %} fs-6"></i>
+        <div><strong>4. Retained in Hindsight</strong><div class="text-secondary" style="font-size: 0.74rem;">{% if is_retained %}Saved for future AI{% else %}Verify below{% endif %}</div></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- LEFT SECTION: Incident Information + Past Experience + Timeline -->
+    <div class="col-lg-5">
+        <!-- Incident Information Card -->
+        <div class="cs-card mb-4">
+            <div class="cs-card-header">
+                <span><i class="bi bi-info-circle text-primary me-2"></i>Incident Information</span>
+                <form method="post" action="{{ url_for('incidents.update_status', incident_pk=incident.id) }}" class="d-flex gap-2 align-items-center">
+                    <select name="status" class="form-select form-select-sm" style="width: auto;" aria-label="Investigation status">
+                        {% for st in statuses %}
+                        <option value="{{ st }}" {% if incident.status == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                </form>
+            </div>
+            <div class="p-3">
+                <div class="mb-3">
+                    <div class="small fw-semibold text-secondary mb-1">Description</div>
+                    <div class="cs-quote-box">{{ incident.description }}</div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-light border">
+                            <div class="text-secondary" style="font-size: 0.72rem;">Source IP</div>
+                            <div class="mono small fw-semibold">{{ incident.source_ip or 'Not provided' }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-light border">
+                            <div class="text-secondary" style="font-size: 0.72rem;">Destination IP</div>
+                            <div class="mono small fw-semibold">{{ incident.destination_ip or 'Not provided' }}</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="p-2 rounded bg-light border">
+                            <div class="text-secondary" style="font-size: 0.72rem;">Affected System or User</div>
+                            <div class="small fw-semibold">{{ incident.affected_entity or 'Not specified' }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if incident.observations %}
+                <div class="mb-3">
+                    <div class="small fw-semibold text-secondary mb-1">Suspicious Observations</div>
+                    <div class="cs-quote-box">{{ incident.observations }}</div>
+                </div>
+                {% endif %}
+
+                <div>
+                    <div class="small fw-semibold text-secondary mb-2">Timeline</div>
+                    <div class="small text-secondary d-flex flex-column gap-1">
+                        <div><i class="bi bi-dot text-primary"></i>Incident timestamp: <span class="mono">{{ incident.timestamp }}</span></div>
+                        <div><i class="bi bi-dot text-primary"></i>Created in workspace: <span class="mono">{{ incident.created_at }}</span></div>
+                        <div><i class="bi bi-dot text-primary"></i>Last updated: <span class="mono">{{ incident.updated_at }}</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recalled Hindsight Memories -->
+        <div class="cs-card mb-4">
+            <div class="cs-card-header">
+                <span><i class="bi bi-clock-history text-primary me-2"></i>Recalled Hindsight Memories</span>
+                <a href="{{ url_for('agent.memory_explorer') }}" class="small text-primary text-decoration-none">Insights &rarr;</a>
+            </div>
+            <div class="p-3">
+                {% if latest_analysis and latest_analysis.recalled_memories %}
+                    {% for mem in latest_analysis.recalled_memories %}
+                    <div class="p-3 rounded-3 border mb-2" style="background: #F8FAFC;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="cs-badge badge-mem-recall mono">
+                                {{ mem.metadata.incident_id if mem.metadata and mem.metadata.incident_id else (mem.document_id or 'Memory') }}
+                            </span>
+                            {% if mem.relevance_score is not none %}
+                            <span class="small text-success mono fw-semibold">score {{ mem.relevance_score }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-dark" style="white-space: pre-wrap;">{{ mem.text }}</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-3">
+                        <div class="small text-secondary">
+                            No historical memories recalled yet for this analysis. Retain a verified incident first, then run Hindsight analysis.
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Incident Memory Activity -->
+        <div class="cs-card">
+            <div class="cs-card-header">
+                <span><i class="bi bi-activity text-success me-2"></i>Hindsight Activity Log</span>
+            </div>
+            <div class="p-3">
+                {% for ev in memory_events %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="cs-badge badge-mem-{{ ev.operation|lower }}">{{ ev.operation }}</span>
+                        <span class="small mono text-secondary">{{ ev.status }}</span>
+                    </div>
+                    <div class="small text-dark mt-1">{{ ev.summary }}</div>
+                    <div class="small text-secondary mono" style="font-size: 0.72rem;">{{ ev.created_at }}</div>
+                </div>
+                {% else %}
+                <div class="small text-secondary text-center py-2">No Hindsight operations logged for this incident yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT SECTION: AI Investigation Results (8 Organized Cards) + Chat + Feedback -->
+    <div class="col-lg-7">
+        <!-- Advisory Notice -->
+        <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 mb-3 shadow-sm">
+            <i class="bi bi-shield-check text-primary fs-5"></i>
+            <span class="small text-dark mb-0">
+                <strong>Advisory Notice:</strong> AI-generated analysis is advisory. Verify findings before taking action.
+            </span>
+        </div>
+
+        {% if latest_analysis %}
+        <div class="cs-card mb-4">
+            <div class="cs-card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-stars text-primary"></i>
+                    <span>AI Investigation Results</span>
+                    {% if latest_analysis.analysis_mode == 'memory_augmented' %}
+                    <span class="cs-badge badge-mem-retain">Memory-Augmented ({{ latest_analysis.recalled_memories|length }} recalled)</span>
+                    {% else %}
+                    <span class="cs-badge badge-status">Baseline (No Historical Match)</span>
+                    {% endif %}
+                </div>
+                <button type="button" class="btn btn-sm btn-light border"
+                        data-copy-text="{{ latest_analysis.summary }}" data-copy-label="Summary copied">
+                    <i class="bi bi-copy me-1"></i>Copy Summary
+                </button>
+            </div>
+
+            <div class="p-3">
+                <!-- Memory Influence Banner -->
+                <div class="cs-memory-panel py-2 px-3 mb-3">
+                    <div class="small fw-semibold text-primary mb-1">
+                        <i class="bi bi-diagram-3 me-1"></i>How Hindsight Memory Influenced This Investigation
+                    </div>
+                    <div class="small text-dark">{{ latest_analysis.memory_influence_explanation }}</div>
+                    {% if latest_analysis.hindsight_reflection %}
+                    <hr class="my-2 border-primary-subtle">
+                    <div class="small fw-semibold text-dark mb-1">Hindsight Pattern Reflection:</div>
+                    <div class="small text-dark" style="white-space: pre-wrap;">{{ latest_analysis.hindsight_reflection }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- 8 Organized Expandable Cards -->
+                <div class="accordion cs-accordion" id="csInvestigationAccordion">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardSummary">
+                                <i class="bi bi-file-text me-2"></i>1. Incident Summary
+                            </button>
+                        </h2>
+                        <div id="cardSummary" class="accordion-collapse collapse show">
+                            <div class="accordion-body small text-dark">{{ latest_analysis.summary }}</div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardClass">
+                                <i class="bi bi-tags me-2"></i>2. Threat Classification &amp; 3. Severity Assessment
+                            </button>
+                        </h2>
+                        <div id="cardClass" class="accordion-collapse collapse show">
+                            <div class="accordion-body small">
+                                <div class="mb-2"><strong>Threat Classification:</strong> {{ latest_analysis.threat_classification }}</div>
+                                <div><strong>Severity Assessment:</strong> {{ latest_analysis.severity_assessment }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardCauses">
+                                <i class="bi bi-lightbulb me-2"></i>4. Possible Root Causes (AI Hypotheses)
+                            </button>
+                        </h2>
+                        <div id="cardCauses" class="accordion-collapse collapse show">
+                            <div class="accordion-body small">
+                                <ul class="mb-0 ps-3">
+                                    {% for item in latest_analysis.possible_explanations %}<li>{{ item }}</li>{% else %}<li class="text-secondary">None listed</li>{% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardIndicators">
+                                <i class="bi bi-exclamation-triangle me-2"></i>5. Suspicious Indicators vs. Confirmed Evidence
+                            </button>
+                        </h2>
+                        <div id="cardIndicators" class="accordion-collapse collapse show">
+                            <div class="accordion-body small">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="p-2 rounded border border-success-subtle bg-success-subtle bg-opacity-10 h-100">
+                                            <div class="fw-semibold text-success mb-1">Confirmed Evidence</div>
+                                            <ul class="mb-0 ps-3">
+                                                {% for item in latest_analysis.confirmed_evidence %}<li>{{ item }}</li>{% else %}<li class="text-secondary">None listed</li>{% endfor %}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-2 rounded border border-warning-subtle bg-warning-subtle bg-opacity-10 h-100">
+                                            <div class="fw-semibold text-warning-emphasis mb-1">Suspicious Indicators</div>
+                                            <ul class="mb-0 ps-3">
+                                                {% for item in latest_analysis.suspicious_indicators %}<li>{{ item }}</li>{% else %}<li class="text-secondary">None listed</li>{% endfor %}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardChecklist">
+                                <i class="bi bi-list-check me-2"></i>6. Investigation Checklist
+                            </button>
+                        </h2>
+                        <div id="cardChecklist" class="accordion-collapse collapse show">
+                            <div class="accordion-body small">
+                                <ul class="mb-0 ps-3">
+                                    {% for step in latest_analysis.investigation_checklist %}<li>{{ step }}</li>{% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#cardActions">
+                                <i class="bi bi-shield-check me-2"></i>7. Recommended Actions (Human Approval Required)
+                            </button>
+                        </h2>
+                        <div id="cardActions" class="accordion-collapse collapse show">
+                            <div class="accordion-body small">
+                                <ul class="mb-0 ps-3">
+                                    {% for act in latest_analysis.recommended_actions %}<li>{{ act }}</li>{% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cardConfidence">
+                                <i class="bi bi-question-circle me-2"></i>8. Confidence and Uncertainty
+                            </button>
+                        </h2>
+                        <div id="cardConfidence" class="accordion-collapse collapse">
+                            <div class="accordion-body small">
+                                <p class="mb-2">{{ latest_analysis.confidence_note }}</p>
+                                {% if latest_analysis.additional_info_needed %}
+                                <div><strong>Additional Information Needed:</strong> {{ latest_analysis.additional_info_needed | join('; ') }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="cs-card p-5 text-center mb-4">
+            <div class="text-primary fs-2 mb-2"><i class="bi bi-stars"></i></div>
+            <h5 class="fw-bold mb-1">Ready for AI Investigation</h5>
+            <p class="small text-secondary mb-3">
+                Click <strong>Analyze with Hindsight Memory</strong> above to check past incidents and generate structured triage cards.
+            </p>
+        </div>
+        {% endif %}
+
+        <!-- Conversational Follow-Up Assistant -->
+        <div class="cs-card mb-4">
+            <div class="cs-card-header">
+                <span><i class="bi bi-chat-dots text-primary me-2"></i>Ask CyberSage Follow-Up Questions</span>
+                <span class="small text-secondary fw-normal">Live AI + Hindsight</span>
+            </div>
+            <div class="p-3">
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <button type="button" class="btn btn-sm btn-light border cs-prompt-chip" data-q="Why was this incident classified at this severity?">Why this severity?</button>
+                    <button type="button" class="btn btn-sm btn-light border cs-prompt-chip" data-q="Have we encountered a similar incident before?">Similar past incidents?</button>
+                    <button type="button" class="btn btn-sm btn-light border cs-prompt-chip" data-q="What investigation steps should I perform next?">Next steps?</button>
+                    <button type="button" class="btn btn-sm btn-light border cs-prompt-chip" data-q="What was the resolution of the previous incident?">Previous resolution?</button>
+                </div>
+                <div class="cs-chat-box mb-3" id="csChatBox">
+                    <div class="cs-chat-msg cs-chat-ai">
+                        Ask any follow-up question about <strong>{{ incident.incident_id }}</strong>. I will check Hindsight for related history and answer using the configured Groq AI engine.
+                    </div>
+                </div>
+                <form id="csFollowupForm" class="d-flex gap-2">
+                    <input type="text" id="csFollowupInput" class="form-control form-control-sm" placeholder="Ask a follow-up question about this incident..." required>
+                    <button type="submit" id="csFollowupBtn" class="btn btn-sm btn-primary px-3">Ask AI</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Analyst Feedback & Retain Outcome to Hindsight -->
+        <div class="cs-card">
+            <div class="cs-card-header">
+                <span><i class="bi bi-person-check text-success me-2"></i>Analyst Verification &amp; Retain to Hindsight</span>
+                {% if sample_outcome %}
+                <button type="button" class="btn btn-sm btn-outline-primary" id="fillOutcomeBtn">
+                    Fill Simulated Outcome
+                </button>
+                {% endif %}
+            </div>
+            <form method="post" action="{{ url_for('agent.submit_feedback', incident_pk=incident.id) }}" class="p-3" data-cs-loading="Saving verified outcome to Hindsight memory...">
+                {% if latest_analysis %}
+                <input type="hidden" name="analysis_id" value="{{ latest_analysis.id }}">
+                {% endif %}
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small text-secondary">Recommendations Useful?</label>
+                        <select name="recommendation_useful" class="form-select form-select-sm">
+                            <option value="">Not rated</option>
+                            <option value="1">Useful</option>
+                            <option value="0">Not useful</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-secondary">Root Cause Accuracy</label>
+                        <select name="root_cause_confirmed" class="form-select form-select-sm">
+                            <option value="">Not rated</option>
+                            <option value="1">Root cause confirmed</option>
+                            <option value="0">Root cause incorrect</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-secondary">Resolution Outcome</label>
+                        <select name="resolution_successful" class="form-select form-select-sm">
+                            <option value="">Not rated</option>
+                            <option value="1">Resolution successful</option>
+                            <option value="0">Resolution unsuccessful</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Verified Investigation Findings <span class="text-danger">*</span></label>
+                    <textarea id="investigation_findings" name="investigation_findings" rows="2" class="form-control form-control-sm" required>{{ incident.investigation_findings }}</textarea>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Confirmed Root Cause <span class="text-danger">*</span></label>
+                    <input id="confirmed_root_cause" type="text" name="confirmed_root_cause" class="form-control form-control-sm" required value="{{ incident.confirmed_root_cause }}">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Remediation Steps Taken (one per line)</label>
+                    <textarea id="resolution_steps" name="resolution_steps" rows="3" class="form-control form-control-sm">{{ incident.resolution_steps_list | join('\n') }}</textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">Outcome Label</label>
+                        <input id="outcome_status" type="text" name="outcome_status" class="form-control form-control-sm" value="{{ incident.outcome_status or 'Resolved - Successful' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">Analyst Notes</label>
+                        <input id="analyst_notes" type="text" name="analyst_notes" class="form-control form-control-sm" placeholder="Lessons learned for future investigations...">
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="retain_to_hindsight" value="1" id="retainCheck" checked>
+                        <label class="form-check-label small text-success fw-medium" for="retainCheck">
+                            Retain verified outcome in Hindsight memory
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm px-3">
+                        <i class="bi bi-cloud-upload me-1"></i>Verify &amp; Retain to Hindsight
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if sample_outcome %}
+    const sampleOutcome = {{ sample_outcome | tojson }};
+    const fillBtn = document.getElementById("fillOutcomeBtn");
+    if (fillBtn) fillBtn.addEventListener("click", () => fillSimulatedOutcome(sampleOutcome));
+{% endif %}
+
+    // Conversational Follow-up Q&A
+    const chatBox = document.getElementById("csChatBox");
+    const chatForm = document.getElementById("csFollowupForm");
+    const chatInput = document.getElementById("csFollowupInput");
+    const chatBtn = document.getElementById("csFollowupBtn");
+
+    document.querySelectorAll(".cs-prompt-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            chatInput.value = chip.getAttribute("data-q") || "";
+            chatInput.focus();
+        });
+    });
+
+    if (chatForm) {
+        chatForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const q = chatInput.value.trim();
+            if (!q) return;
+
+            const userDiv = document.createElement("div");
+            userDiv.className = "cs-chat-msg cs-chat-user";
+            userDiv.textContent = q;
+            chatBox.appendChild(userDiv);
+
+            const loadingDiv = document.createElement("div");
+            loadingDiv.className = "cs-chat-msg cs-chat-ai";
+            loadingDiv.innerHTML = '<div class="small text-secondary mb-1">Checking Hindsight memory &amp; analyzing...</div><div class="cs-skeleton" style="width: 210px;"></div>';
+            chatBox.appendChild(loadingDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            chatInput.value = "";
+            chatBtn.disabled = true;
+
+            try {
+                const resp = await fetch("{{ url_for('agent.ask_followup', incident_pk=incident.id) }}", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ question: q })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    loadingDiv.classList.add("border-danger");
+                    loadingDiv.textContent = data.error || "Unable to get AI response.";
+                    showToast(data.error || "Follow-up request failed.", "danger");
+                } else {
+                    const meta = data.recalled_count > 0
+                        ? `Recalled ${data.recalled_count} Hindsight memory item(s) • ${data.model_used}`
+                        : `Baseline context (0 prior matches) • ${data.model_used}`;
+                    loadingDiv.innerHTML = "";
+                    const answerP = document.createElement("div");
+                    answerP.textContent = data.answer;
+                    const metaDiv = document.createElement("div");
+                    metaDiv.className = "mt-2 pt-1 border-top text-secondary";
+                    metaDiv.style.fontSize = "0.72rem";
+                    metaDiv.textContent = meta;
+                    loadingDiv.appendChild(answerP);
+                    loadingDiv.appendChild(metaDiv);
+                }
+            } catch (err) {
+                loadingDiv.classList.add("border-danger");
+                loadingDiv.textContent = "Network error while contacting CyberSage server.";
+            } finally {
+                chatBtn.disabled = false;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        });
+    }
+</script>
+{% endblock %}

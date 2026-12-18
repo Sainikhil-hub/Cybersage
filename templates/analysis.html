@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}AI Investigation{% endblock %}
+{% block page_title %}AI Investigation{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1">Before vs. After: How Hindsight Memory Helps</h3>
+        <p class="text-secondary small mb-0">
+            Compare how CyberSage analyzes an incident without historical memory versus with recalled findings from Hindsight.
+        </p>
+    </div>
+    {% if incidents %}
+    <form method="get" action="{{ url_for('agent.investigation_hub') }}" class="d-flex gap-2 align-items-center">
+        <label class="small text-secondary fw-medium">Incident:</label>
+        <select name="incident_pk" class="form-select form-select-sm" style="min-width: 270px;" onchange="this.form.submit()">
+            {% for inc in incidents %}
+            <option value="{{ inc.id }}" {% if selected_incident and selected_incident.id == inc.id %}selected{% endif %}>
+                {{ inc.incident_id }} — {{ inc.title[:48] }}
+            </option>
+            {% endfor %}
+        </select>
+    </form>
+    {% endif %}
+</div>
+
+{% if selected_incident %}
+<div class="cs-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div style="max-width: 720px;">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="mono fw-bold text-primary">{{ selected_incident.incident_id }}</span>
+                <span class="cs-badge badge-sev-{{ selected_incident.severity|lower }}">{{ selected_incident.severity }}</span>
+                <span class="cs-badge badge-status">{{ selected_incident.category }}</span>
+            </div>
+            <h5 class="fw-bold mb-1">{{ selected_incident.title }}</h5>
+            <p class="small text-secondary mb-0">{{ selected_incident.description }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="{{ url_for('agent.analyze_incident', incident_pk=selected_incident.id) }}" data-cs-loading="Running baseline analysis without memory...">
+                <input type="hidden" name="use_memory" value="0">
+                <input type="hidden" name="next" value="investigation">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Run Without Memory</button>
+            </form>
+            <form method="post" action="{{ url_for('agent.analyze_incident', incident_pk=selected_incident.id) }}" data-cs-loading="Recalling Hindsight memories & running AI...">
+                <input type="hidden" name="use_memory" value="1">
+                <input type="hidden" name="next" value="investigation">
+                <button type="submit" class="btn btn-sm btn-primary">Run With Hindsight Memory</button>
+            </form>
+            <a href="{{ url_for('incidents.detail_view', incident_pk=selected_incident.id) }}" class="btn btn-sm btn-outline-primary">
+                Full Workspace &rarr;
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">
+                <span><i class="bi bi-slash-circle text-secondary me-2"></i>Without Previous Memory</span>
+                <span class="cs-badge badge-status">Current Incident Only</span>
+            </div>
+            <div class="p-4">
+                {% if baseline_analysis %}
+                <p class="small text-dark">{{ baseline_analysis.summary }}</p>
+                <div class="p-2 rounded bg-light border small text-secondary mb-3">
+                    <strong>Memory Context:</strong> {{ baseline_analysis.memory_influence_explanation }}
+                </div>
+                <div class="small fw-semibold text-primary mb-1">Investigation Checklist</div>
+                <ul class="small ps-3 mb-3">
+                    {% for item in baseline_analysis.investigation_checklist %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                <div class="small fw-semibold text-dark mb-1">Recommended Actions</div>
+                <ul class="small ps-3 mb-0">
+                    {% for item in baseline_analysis.recommended_actions %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-center py-5">
+                    <p class="small text-secondary mb-2">No baseline run recorded yet for {{ selected_incident.incident_id }}.</p>
+                    <span class="small text-muted">Click <strong>Run Without Memory</strong> above to generate a baseline comparison.</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="cs-card h-100 border-primary">
+            <div class="cs-card-header" style="background-color: #EFF6FF;">
+                <span><i class="bi bi-stars text-primary me-2"></i>With Previous Memory (Hindsight)</span>
+                {% if memory_analysis %}
+                <span class="cs-badge badge-mem-retain">{{ memory_analysis.recalled_memories|length }} Past Case(s) Recalled</span>
+                {% endif %}
+            </div>
+            <div class="p-4">
+                {% if memory_analysis %}
+                <p class="small text-dark">{{ memory_analysis.summary }}</p>
+                <div class="cs-memory-panel py-2 px-3 mb-3 small">
+                    <strong class="text-primary">How Memory Helped:</strong> {{ memory_analysis.memory_influence_explanation }}
+                </div>
+                <div class="small fw-semibold text-primary mb-1">Memory-Informed Checklist</div>
+                <ul class="small ps-3 mb-3">
+                    {% for item in memory_analysis.investigation_checklist %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                <div class="small fw-semibold text-dark mb-1">Memory-Informed Actions</div>
+                <ul class="small ps-3 mb-0">
+                    {% for item in memory_analysis.recommended_actions %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-center py-5">
+                    <div class="fw-semibold text-dark mb-1">No Memory-Augmented Run Yet</div>
+                    <p class="small text-secondary mb-3">
+                        Verify and retain an earlier similar incident (such as <strong>INC-001</strong>) to Hindsight first, then click <strong>Run With Hindsight Memory</strong>.
+                    </p>
+                    <a href="{{ url_for('incidents.list_view') }}" class="btn btn-sm btn-outline-primary">Open Incidents List</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="cs-card p-5 text-center">
+    <div class="fs-2 text-primary mb-2"><i class="bi bi-stars"></i></div>
+    <h5 class="fw-bold mb-1">No Incidents Available</h5>
+    <p class="small text-secondary mb-3">Submit or load a simulated incident to start an AI investigation.</p>
+    <a href="{{ url_for('incidents.create_view') }}" class="btn btn-primary btn-sm">Investigate New Incident</a>
+</div>
+{% endif %}
+{% endblock %}

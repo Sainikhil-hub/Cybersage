@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Memory Insights{% endblock %}
+{% block page_title %}Memory Insights{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1">Hindsight Memory Insights</h3>
+        <p class="text-secondary small mb-0">
+            Explore verified incident knowledge retained in Hindsight bank <span class="mono fw-semibold text-primary">{{ bank_id }}</span>.
+        </p>
+    </div>
+    <a href="{{ url_for('agent.investigation_hub') }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-columns-gap me-1"></i>Before / After Comparison
+    </a>
+</div>
+
+<!-- Memory KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Memories Retained</div>
+            <div class="cs-kpi-value text-success" data-count-to="{{ stats.memory_counts.retained }}">{{ stats.memory_counts.retained }}</div>
+            <div class="small text-secondary">Verified outcomes stored</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Memories Recalled</div>
+            <div class="cs-kpi-value text-primary" data-count-to="{{ stats.memory_counts.recalled }}">{{ stats.memory_counts.recalled }}</div>
+            <div class="small text-secondary">Historical lookups run</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Pattern Reflections</div>
+            <div class="cs-kpi-value" style="color: #6D28D9;" data-count-to="{{ stats.memory_counts.reflected }}">{{ stats.memory_counts.reflected }}</div>
+            <div class="small text-secondary">Hindsight cross-case syntheses</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Verified Resolutions</div>
+            <div class="cs-kpi-value text-dark" data-count-to="{{ stats.resolved_incidents }}">{{ stats.resolved_incidents }}</div>
+            <div class="small text-secondary">Resolved incidents in workspace</div>
+        </div>
+    </div>
+</div>
+
+<!-- Visual Comparison: Without vs With Memory -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="cs-card p-4 h-100">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="cs-badge badge-status"><i class="bi bi-slash-circle"></i> Without Previous Memory</span>
+            </div>
+            <h6 class="fw-bold mb-1">Current Incident Context Only</h6>
+            <p class="small text-secondary mb-0">
+                The AI analyzes only the newly submitted incident description and indicators, producing general cybersecurity recommendations without organizational history.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="cs-card p-4 h-100 border-primary" style="background-color: #EFF6FF;">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="cs-badge badge-mem-retain"><i class="bi bi-stars"></i> With Previous Memory (Hindsight)</span>
+            </div>
+            <h6 class="fw-bold mb-1">Grounded in Verified Past Investigations</h6>
+            <p class="small text-dark mb-0">
+                CyberSage recalls matching historical incidents, checks Hindsight reflections for recurring patterns, and adapts recommendations while warning against false root-cause assumptions.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% if latest_memory_analysis %}
+<div class="cs-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <span class="fw-bold text-dark">
+            <i class="bi bi-link-45deg text-primary me-1"></i>Latest Memory-Influenced Recommendation ({{ latest_memory_analysis.incident_code }})
+        </span>
+        <span class="cs-badge badge-mem-recall">{{ latest_memory_analysis.recalled_memories|length }} historical reference(s)</span>
+    </div>
+    <p class="small text-dark mb-0">{{ latest_memory_analysis.memory_influence_explanation }}</p>
+</div>
+{% endif %}
+
+<!-- Query Hindsight Bank -->
+<div class="cs-card p-3 mb-4">
+    <form method="get" action="{{ url_for('agent.memory_explorer') }}" class="row g-2 align-items-center">
+        <div class="col-md-10">
+            <input type="text" name="q" class="form-control" placeholder="Search Hindsight memory bank (e.g., suspicious login failed attempts compromised credentials)..." value="{{ query }}">
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search me-1"></i>Recall Memories
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4">
+    <!-- Relevant Past Experience -->
+    <div class="col-lg-7">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">
+                <span><i class="bi bi-journal-bookmark text-primary me-2"></i>Relevant Past Experience ({{ bank_query_result.memories|length }})</span>
+                <span class="cs-badge badge-status">{{ bank_query_result.status }}</span>
+            </div>
+            <div class="p-3">
+                {% if bank_query_result.error %}
+                <div class="alert alert-warning small mb-3">
+                    <strong>Hindsight Notice:</strong> {{ bank_query_result.error }}
+                </div>
+                {% endif %}
+
+                {% for mem in bank_query_result.memories %}
+                <div class="p-3 rounded-3 border mb-3" style="background-color: #F8FAFC;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="cs-badge badge-mem-recall mono">{{ mem.document_id or mem.type }}</span>
+                        <span class="small text-secondary">{{ mem.type }}</span>
+                    </div>
+                    <div class="small text-dark" style="white-space: pre-wrap;">{{ mem.text }}</div>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <div class="fs-2 text-primary mb-2"><i class="bi bi-diagram-3"></i></div>
+                    <h6 class="fw-semibold mb-1">No Previous Memories Available</h6>
+                    <p class="small text-secondary mb-3">
+                        Your Hindsight memory bank <span class="mono">{{ bank_id }}</span> has no matching retained incidents yet. Verify and retain a resolved incident to build organizational memory.
+                    </p>
+                    <a href="{{ url_for('incidents.list_view') }}" class="btn btn-sm btn-primary">Open Incidents</a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Memory Activity Timeline -->
+    <div class="col-lg-5">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">
+                <span><i class="bi bi-clock-history text-success me-2"></i>Memory Activity Timeline</span>
+            </div>
+            <div class="p-3" style="max-height: 620px; overflow-y: auto;">
+                {% for ev in memory_activity %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="cs-badge badge-mem-{{ ev.operation|lower }}">{{ ev.operation }}</span>
+                            {% if ev.incident_id %}<span class="mono small fw-semibold text-primary ms-1">{{ ev.incident_id }}</span>{% endif %}
+                        </div>
+                        <span class="small mono {% if ev.status == 'SUCCESS' %}text-success{% elif ev.status == 'ERROR' %}text-danger{% else %}text-secondary{% endif %}">
+                            {{ ev.status }}
+                        </span>
+                    </div>
+                    <div class="small text-dark mt-1">{{ ev.summary }}</div>
+                    <div class="small text-secondary mono" style="font-size: 0.72rem;">{{ ev.created_at }}</div>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <div class="small text-secondary">No Hindsight operations logged yet.</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

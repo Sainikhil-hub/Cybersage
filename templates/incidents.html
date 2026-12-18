@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block page_title %}Incidents{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1">Security Incidents</h3>
+        <div class="text-secondary small">Track, filter, and investigate security incidents in your workspace.</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Load simulated incidents">
+            <form method="post" action="{{ url_for('incidents.load_demo_incident') }}" class="d-inline">
+                <input type="hidden" name="incident_code" value="INC-001">
+                <button type="submit" class="btn btn-outline-primary rounded-start">Load INC-001</button>
+            </form>
+            <form method="post" action="{{ url_for('incidents.load_demo_incident') }}" class="d-inline">
+                <input type="hidden" name="incident_code" value="INC-002">
+                <button type="submit" class="btn btn-outline-primary rounded-0">Load INC-002</button>
+            </form>
+            <form method="post" action="{{ url_for('incidents.load_demo_incident') }}" class="d-inline">
+                <input type="hidden" name="incident_code" value="INC-003">
+                <button type="submit" class="btn btn-outline-primary rounded-end">Load INC-003</button>
+            </form>
+        </div>
+        <a href="{{ url_for('incidents.create_view') }}" class="btn btn-sm btn-primary px-3">
+            <i class="bi bi-plus-lg me-1"></i>Investigate New Incident
+        </a>
+    </div>
+</div>
+
+<!-- Search & Filters -->
+<div class="cs-card p-3 mb-4">
+    <form method="get" action="{{ url_for('incidents.list_view') }}" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-medium text-secondary">Search</label>
+            <input type="text" name="q" class="form-control form-control-sm" placeholder="ID, title, IP address, user/system..." value="{{ filters.q }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-medium text-secondary">Severity</label>
+            <select name="severity" class="form-select form-select-sm">
+                <option value="">All severities</option>
+                {% for sev in severities %}
+                <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-medium text-secondary">Category</label>
+            <select name="category" class="form-select form-select-sm">
+                <option value="">All categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-medium text-secondary">Status</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All statuses</option>
+                {% for st in statuses %}
+                <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        </div>
+    </form>
+</div>
+
+<!-- Incidents Table -->
+<div class="cs-card">
+    <div class="table-responsive">
+        <table class="table table-cs table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Incident</th>
+                    <th>Source / Target</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inc in incidents %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="mono fw-semibold text-primary">{{ inc.incident_id }}</span>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-secondary" data-copy-text="{{ inc.incident_id }}" data-copy-label="Incident ID copied" title="Copy ID">
+                                <i class="bi bi-copy" style="font-size: 0.75rem;"></i>
+                            </button>
+                        </div>
+                        {% if inc.is_simulated %}
+                        <span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">Simulated</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-semibold text-dark">{{ inc.title }}</div>
+                        <div class="small text-secondary">{{ inc.category }}</div>
+                    </td>
+                    <td class="small">
+                        {% if inc.source_ip %}<div class="mono text-dark">{{ inc.source_ip }}</div>{% endif %}
+                        {% if inc.affected_entity %}<div class="text-secondary">{{ inc.affected_entity }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <span class="cs-badge badge-sev-{{ inc.severity|lower }}">{{ inc.severity }}</span>
+                    </td>
+                    <td>
+                        <span class="cs-badge badge-status badge-status-{{ inc.status|lower }}">{{ inc.status }}</span>
+                    </td>
+                    <td class="small mono text-secondary">{{ inc.timestamp[:10] }}</td>
+                    <td class="text-end">
+                        <a href="{{ url_for('incidents.detail_view', incident_pk=inc.id) }}" class="btn btn-sm btn-outline-primary">
+                            View details
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-5">
+                        <div class="mb-2 text-primary fs-3"><i class="bi bi-inbox"></i></div>
+                        <h6 class="fw-semibold mb-1">No incidents found</h6>
+                        <p class="small text-secondary mb-3">
+                            {% if filters.q or filters.severity or filters.category or filters.status %}
+                            Try clearing your search filters or create a new incident.
+                            {% else %}
+                            Submit an incident or load a simulated scenario to start investigating.
+                            {% endif %}
+                        </p>
+                        {% if filters.q or filters.severity or filters.category or filters.status %}
+                        <a href="{{ url_for('incidents.list_view') }}" class="btn btn-sm btn-outline-secondary me-2">Clear Filters</a>
+                        {% endif %}
+                        <a href="{{ url_for('incidents.create_view') }}" class="btn btn-sm btn-primary">Investigate New Incident</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1">Security &amp; Memory Reports</h3>
+        <p class="text-secondary small mb-0">
+            Operational incident summary, resolution metrics, and Hindsight memory usage for <span class="mono fw-semibold text-primary">{{ tenant_id }}</span>.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <a href="{{ url_for('dashboard.export_reports_csv') }}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-filetype-csv me-1"></i>Export CSV
+        </a>
+        <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Export / Print PDF
+        </button>
+    </div>
+</div>
+
+<!-- Summary KPI Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Total Incidents</div>
+            <div class="cs-kpi-value" data-count-to="{{ stats.total_incidents }}">{{ stats.total_incidents }}</div>
+            <div class="small text-secondary">{{ stats.resolved_incidents }} resolved / {{ stats.active_investigations }} active</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Hindsight Retain Ops</div>
+            <div class="cs-kpi-value text-success" data-count-to="{{ stats.memory_counts.retained }}">{{ stats.memory_counts.retained }}</div>
+            <div class="small text-secondary">Verified fixes saved</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Hindsight Recall Ops</div>
+            <div class="cs-kpi-value text-primary" data-count-to="{{ stats.memory_counts.recalled }}">{{ stats.memory_counts.recalled }}</div>
+            <div class="small text-secondary">{{ stats.memory_counts.reflected }} reflections synthesized</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cs-kpi">
+            <div class="small fw-semibold text-secondary mb-1">Analyst Feedback</div>
+            <div class="cs-kpi-value text-dark">{{ stats.feedback_stats.useful }} <span class="fs-6 text-secondary">/ {{ stats.feedback_stats.total }}</span></div>
+            <div class="small text-secondary">Marked AI helpful</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">Severity Distribution</div>
+            <div class="p-3" style="height: 250px;">
+                <canvas id="repSeverityChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">Incident Categories</div>
+            <div class="p-3" style="height: 250px;">
+                <canvas id="repCategoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="cs-card h-100">
+            <div class="cs-card-header">Investigation Status</div>
+            <div class="p-3" style="height: 250px;">
+                <canvas id="repStatusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Investigation Outcomes Table -->
+<div class="cs-card">
+    <div class="cs-card-header">
+        <span>Incident Investigation Outcomes</span>
+        <span class="small text-secondary fw-normal">{{ incidents|length }} record(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-cs table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title &amp; Category</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Confirmed Root Cause</th>
+                    <th>Outcome</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inc in incidents %}
+                <tr>
+                    <td class="mono fw-semibold text-primary">{{ inc.incident_id }}</td>
+                    <td>
+                        <div class="fw-semibold text-dark">{{ inc.title }}</div>
+                        <div class="small text-secondary">{{ inc.category }}</div>
+                    </td>
+                    <td><span class="cs-badge badge-sev-{{ inc.severity|lower }}">{{ inc.severity }}</span></td>
+                    <td><span class="cs-badge badge-status badge-status-{{ inc.status|lower }}">{{ inc.status }}</span></td>
+                    <td class="small">{{ inc.confirmed_root_cause or 'Pending verification' }}</td>
+                    <td class="small text-secondary">{{ inc.outcome_status or 'In progress' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-5">
+                        <div class="fs-2 text-primary mb-2"><i class="bi bi-file-earmark-bar-graph"></i></div>
+                        <h6 class="fw-semibold mb-1">No Reports Generated Yet</h6>
+                        <p class="small text-secondary mb-3">Log and investigate incidents to populate summary charts and exportable reports.</p>
+                        <a href="{{ url_for('incidents.create_view') }}" class="btn btn-sm btn-primary">Investigate New Incident</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const sevStats = {{ stats.severity_counts | tojson }};
+    const catStats = {{ stats.category_counts | tojson }};
+    const stStats = {{ stats.status_counts | tojson }};
+
+    renderCsDoughnutChart(
+        "repSeverityChart",
+        ["Critical", "High", "Medium", "Low"],
+        [sevStats.Critical || 0, sevStats.High || 0, sevStats.Medium || 0, sevStats.Low || 0],
+        ["#DC2626", "#EA580C", "#F59E0B", "#16A34A"]
+    );
+    renderCsBarChart("repCategoryChart", Object.keys(catStats), Object.values(catStats), "#2563EB");
+    renderCsDoughnutChart(
+        "repStatusChart",
+        Object.keys(stStats),
+        Object.values(stStats),
+        ["#DC2626", "#2563EB", "#F59E0B", "#16A34A", "#64748B"]
+    );
+</script>
+{% endblock %}

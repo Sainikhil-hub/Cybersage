@@ -1,0 +1,105 @@
+{
+  "metadata": {
+    "simulated": true,
+    "disclaimer": "All incidents, IP addresses (RFC 5737 documentation ranges), hostnames, and user accounts in this dataset are simulated for cybersecurity incident response training and demonstration.",
+    "default_tenant_id": "org-cybersage-demo"
+  },
+  "demo_sequence": [
+    {
+      "incident_id": "INC-001",
+      "title": "Multiple failed logins followed by unusual successful sign-in on finance-admin",
+      "category": "Suspicious Login Activity",
+      "description": "[SIMULATED] Account 'r.sharma@sim-corp.example' recorded 14 failed password attempts over 4 minutes from VPN exit node 192.0.2.45, followed by a successful login from the same IP outside normal business hours (02:18 IST) without an MFA push acknowledgement from the user's primary device.",
+      "source_ip": "192.0.2.45",
+      "destination_ip": "198.51.100.12",
+      "affected_entity": "r.sharma@sim-corp.example (SSO / Finance Portal)",
+      "severity": "Medium",
+      "timestamp": "2026-12-10T02:18:00Z",
+      "observations": "Geo-velocity check flagged login from an unfamiliar ASN. User later confirmed they were asleep at 02:18 IST.",
+      "suggested_outcome": {
+        "root_cause": "Compromised credentials (password reuse detected in simulated breach corpus; MFA fallback legacy token abused).",
+        "findings": "Authentication logs confirmed 14 failed attempts followed by legacy IMAP/basic-auth token login from 192.0.2.45. No lateral movement observed in finance portal audit trail.",
+        "resolution_steps": [
+          "Reset the account password for r.sharma@sim-corp.example.",
+          "Revoke all suspicious active SSO and refresh-token sessions.",
+          "Review full authentication and legacy protocol logs.",
+          "Enable additional account monitoring and disable legacy basic-auth fallback."
+        ],
+        "outcome_status": "Resolved - Successful"
+      }
+    },
+    {
+      "incident_id": "INC-002",
+      "title": "Repeated failed authentication bursts followed by off-hours login on hr-portal",
+      "category": "Suspicious Login Activity",
+      "description": "[SIMULATED] Account 'k.nair@sim-corp.example' experienced 19 failed login attempts over 6 minutes, followed by a successful authentication from 192.0.2.88 at 03:05 IST targeting the HR Payroll Portal.",
+      "source_ip": "192.0.2.88",
+      "destination_ip": "198.51.100.25",
+      "affected_entity": "k.nair@sim-corp.example (HR Payroll Portal)",
+      "severity": "Medium",
+      "timestamp": "2026-12-14T03:05:00Z",
+      "observations": "User agent string resembles automated headless Chromium client. Legacy token endpoint was queried 90 seconds before session creation.",
+      "suggested_outcome": {
+        "root_cause": "Automated credential stuffing against legacy auth endpoint (NOTE: analyst should verify whether it is credential compromise OR an authorized automated HR sync script before concluding).",
+        "findings": "Confirmed credential stuffing pattern from 192.0.2.88 hitting legacy auth endpoint. Session created and exported 2 payroll report PDFs before analyst review.",
+        "resolution_steps": [
+          "Revoke active sessions for k.nair@sim-corp.example and force password reset.",
+          "Block legacy authentication endpoint for HR Payroll Portal.",
+          "Audit downloaded payroll report access logs and notify HR data owner.",
+          "Enable impossible-travel and automated user-agent alerting."
+        ],
+        "outcome_status": "Resolved - Successful"
+      }
+    },
+    {
+      "incident_id": "INC-003",
+      "title": "Off-hours credential burst and token replay against developer Git gateway",
+      "category": "Unauthorized Access",
+      "description": "[SIMULATED] Service-adjacent user 'dev.patel@sim-corp.example' logged 11 failed SSH/SSO attempts followed by an unusual successful OAuth token exchange from 203.0.113.19 targeting internal Git gateway (198.51.100.40).",
+      "source_ip": "203.0.113.19",
+      "destination_ip": "198.51.100.40",
+      "affected_entity": "dev.patel@sim-corp.example (Internal Git Gateway)",
+      "severity": "High",
+      "timestamp": "2026-12-18T01:42:00Z",
+      "observations": "OAuth refresh token appears to have been issued 3 days earlier. High-volume repository clone attempted immediately after login.",
+      "suggested_outcome": null
+    }
+  ],
+  "additional_samples": [
+    {
+      "incident_id": "INC-004",
+      "title": "Suspicious invoice-themed phishing attachment opened on endpoint WS-104",
+      "category": "Phishing Incident",
+      "description": "[SIMULATED] Endpoint WS-104 executed a macro-enabled document 'Q4_Vendor_Invoice_Sim.xlsm' received from an external lookalike domain. Outbound DNS lookup to 203.0.113.77 observed.",
+      "source_ip": "198.51.100.104",
+      "destination_ip": "203.0.113.77",
+      "affected_entity": "WS-104 (a.verma@sim-corp.example)",
+      "severity": "High",
+      "timestamp": "2026-12-12T10:15:00Z",
+      "observations": "EDR flagged PowerShell child process spawned by Excel with encoded command flag.",
+      "suggested_outcome": {
+        "root_cause": "Targeted spear-phishing email bypassing external banner inspection.",
+        "findings": "PowerShell attempted to fetch secondary payload from 203.0.113.77; blocked by egress proxy. No persistence keys written.",
+        "resolution_steps": [
+          "Isolate WS-104 at network level pending full EDR scan.",
+          "Quarantine lookalike sender domain across mail gateway.",
+          "Reset credentials for a.verma@sim-corp.example as precaution."
+        ],
+        "outcome_status": "Resolved - Successful"
+      }
+    },
+    {
+      "incident_id": "INC-005",
+      "title": "Unusual outbound HTTPS beacon traffic from build-runner-02",
+      "category": "Potential Data Exfiltration",
+      "description": "[SIMULATED] NetFlow sensors recorded 1.8 GB outbound encrypted transfer over port 443 from build-runner-02 (198.51.100.55) to uncategorized external host 203.0.113.210 during maintenance window.",
+      "source_ip": "198.51.100.55",
+      "destination_ip": "203.0.113.210",
+      "affected_entity": "build-runner-02 (CI/CD Cluster)",
+      "severity": "Critical",
+      "timestamp": "2026-12-15T04:10:00Z",
+      "observations": "Transfer occurred in 60-second periodic bursts. Build logs show no scheduled artifact upload at 04:10 UTC.",
+      "suggested_outcome": null
+    }
+  ]
+}

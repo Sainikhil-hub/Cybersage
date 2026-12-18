@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Investigate New Incident{% endblock %}
+{% block page_title %}Submit Incident{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">Investigate New Incident</h3>
+    <p class="text-secondary small mb-0">
+        Submit incident details manually or import a text/log report. CyberSage will check Hindsight memory and generate an AI investigation plan.
+    </p>
+</div>
+
+<div class="row g-4">
+    <!-- Main Form -->
+    <div class="col-lg-8">
+        <div class="cs-card">
+            <div class="cs-card-header">
+                <span><i class="bi bi-shield-plus text-primary me-2"></i>Incident Details</span>
+                <span class="small text-secondary fw-normal">* Required fields</span>
+            </div>
+            <form method="post" action="{{ url_for('incidents.create_view') }}" class="p-4 needs-validation" data-cs-loading="Saving incident and running AI investigation...">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Incident Title <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control" required minlength="4" maxlength="200"
+                               placeholder="e.g., Repeated failed logins followed by off-hours sign-in"
+                               value="{{ prefill.get('title', '') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Incident ID (optional)</label>
+                        <input type="text" name="incident_id" class="form-control mono" placeholder="Auto (e.g. INC-006)" value="{{ prefill.get('incident_id', '') }}">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Incident Category <span class="text-danger">*</span></label>
+                        <select name="category" class="form-select" required>
+                            {% for cat in categories %}
+                            <option value="{{ cat }}" {% if prefill.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Severity</label>
+                        <select name="severity" class="form-select">
+                            {% for sev in severities %}
+                            <option value="{{ sev }}" {% if prefill.get('severity', 'Medium') == sev %}selected{% endif %}>{{ sev }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">AI will also evaluate severity independently.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Timestamp (UTC)</label>
+                        <input type="text" name="timestamp" class="form-control mono" value="{{ prefill.get('timestamp', '') }}">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Incident Description <span class="text-danger">*</span></label>
+                        <textarea name="description" rows="4" class="form-control" required minlength="10" maxlength="8000"
+                                  placeholder="Describe what happened, affected systems, timeline, and observed behavior...">{{ prefill.get('description', '') }}</textarea>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Source IP</label>
+                        <input type="text" name="source_ip" class="form-control mono" placeholder="192.0.2.45" value="{{ prefill.get('source_ip', '') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Destination IP</label>
+                        <input type="text" name="destination_ip" class="form-control mono" placeholder="198.51.100.12" value="{{ prefill.get('destination_ip', '') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Affected System or User</label>
+                        <input type="text" name="affected_entity" class="form-control" placeholder="user@sim-corp.example" value="{{ prefill.get('affected_entity', '') }}">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Indicators or Suspicious Activity</label>
+                        <textarea name="observations" rows="2" class="form-control"
+                                  placeholder="e.g., Geo-velocity alert, headless browser user-agent, legacy token endpoint query...">{{ prefill.get('observations', '') }}</textarea>
+                    </div>
+
+                    <div class="col-12 pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_simulated" value="1" id="simCheck" {% if prefill.get('is_simulated', 1) %}checked{% endif %}>
+                            <label class="form-check-label small text-secondary" for="simCheck">
+                                Mark as simulated training/demo incident
+                            </label>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" name="submit_action" value="save" class="btn btn-outline-secondary">
+                                Save Draft Only
+                            </button>
+                            <button type="submit" name="submit_action" value="analyze" class="btn btn-primary px-4">
+                                <i class="bi bi-stars me-1"></i>Submit for AI Investigation
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Upload Report Card -->
+    <div class="col-lg-4">
+        <div class="cs-card mb-3">
+            <div class="cs-card-header">
+                <span><i class="bi bi-upload text-primary me-2"></i>Import Log or Report</span>
+            </div>
+            <div class="p-4">
+                <p class="small text-secondary mb-3">
+                    Upload a <code>.txt</code>, <code>.log</code>, or <code>.json</code> incident file (max 1 MB) to automatically fill the form fields.
+                </p>
+                <form method="post" action="{{ url_for('incidents.upload_report') }}" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <input type="file" name="report_file" accept=".txt,.log,.json" class="form-control form-control-sm" required>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="bi bi-file-earmark-arrow-up me-1"></i>Parse File into Form
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="cs-card p-4 bg-light border-0">
+            <div class="small fw-semibold text-dark mb-1">
+                <i class="bi bi-shield-lock text-primary me-1"></i>Security Guardrail
+            </div>
+            <p class="small text-secondary mb-0">
+                All descriptions, logs, and uploaded files are isolated as untrusted data before reaching the LLM, preventing prompt-injection overrides.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
