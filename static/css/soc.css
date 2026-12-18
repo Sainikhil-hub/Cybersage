@@ -550,6 +550,15 @@ h1, h2, h3, h4, h5, h6 {
     border-radius: 8px;
 }
 
+.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .form-control:focus,
 .form-select:focus {
     border-color: var(--cs-primary);

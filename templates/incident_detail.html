@@ -215,7 +215,7 @@
                     {% if latest_analysis.hindsight_reflection %}
                     <hr class="my-2 border-primary-subtle">
                     <div class="small fw-semibold text-dark mb-1">Hindsight Pattern Reflection:</div>
-                    <div class="small text-dark" style="white-space: pre-wrap;">{{ latest_analysis.hindsight_reflection }}</div>
+                    <div class="small text-dark">{{ latest_analysis.hindsight_reflection | render_markdown }}</div>
                     {% endif %}
                 </div>
 

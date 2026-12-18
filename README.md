@@ -1,10 +1,21 @@
 # CyberSage — Memory-Powered AI Cybersecurity Incident Response Agent
 
-CyberSage is a Security Operations Center (SOC) incident response assistant that uses **persistent agent memory via [Hindsight by Vectorize](https://github.com/vectorize-io/hindsight)** and **Groq LLM inference** so security teams stop investigating recurring incidents from scratch.
+CyberSage is a Security Operations Center (SOC) incident response workspace built with **Python (Flask)**, **SQLite**, **Groq LLM inference**, and **persistent agent memory via [Hindsight by Vectorize](https://github.com/vectorize-io/hindsight)**.
 
-Instead of acting like a stateless chatbot that forgets every closed ticket, CyberSage retains analyst-verified incident investigations, root causes, and remediation outcomes in tenant-isolated Hindsight memory banks, recalls relevant historical cases during new alerts, synthesizes cross-incident patterns with `reflect()`, and explains how past experience shaped its recommendations.
+Instead of treating every security alert like an isolated chat prompt, CyberSage remembers analyst-verified incident findings and resolutions across investigations—recalling relevant past cases, synthesizing recurring attack patterns with Hindsight `reflect()`, and showing side-by-side how persistent memory improves triage recommendations.
 
-> **Safety & Simulation Notice:** All built-in demo incidents (`data/sample_incidents.json`) use simulated accounts and RFC 5737 documentation IP ranges (`192.0.2.x`, `198.51.100.x`, `203.0.113.x`). CyberSage is strictly an advisory decision-support tool—it never executes automated IP blocks, account lockouts, or active network actions.
+> **Safety & Simulation Notice:** All built-in sample incidents (`data/sample_incidents.json`) use simulated entities and RFC 5737 documentation IPs (`192.0.2.x`, `198.51.100.x`, `203.0.113.x`). CyberSage is strictly an advisory decision-support system—it never automatically blocks IP addresses, disables accounts, modifies firewall rules, or deletes files.
+
+---
+
+## Key Features
+
+- **Light SaaS SOC Workspace:** Clean, responsive interface with collapsible sidebar, top search, real-time notifications, KPI cards, and interactive Chart.js visualizations.
+- **Incident Management & Report Import:** Create, search, filter, and update incident statuses, or import `.txt`, `.log`, and `.json` incident reports.
+- **Structured AI Investigation (8 Expandable Cards):** Separates **Confirmed Evidence**, **Suspicious Indicators**, **Possible Root Causes**, **Investigation Checklist**, **Recommended Actions (Human Approval Required)**, and **Confidence & Uncertainty** using `openai/gpt-oss-120b` with automatic fallback to `qwen/qwen3-32b`.
+- **Conversational Follow-Up Q&A:** Analysts can ask incident-specific follow-up questions (`/api/incidents/<id>/ask`) grounded in live Hindsight recall and Groq reasoning.
+- **Genuine Hindsight Memory (`retain`, `recall`, `reflect`):** Tenant-isolated memory banks (`cybersage-<tenant_id>`), visible **Before vs. After** comparison (`/investigation`), Memory Insights Explorer (`/memory`), and an audit log of every real memory call.
+- **Reports & Export:** Operational summary charts and investigation outcomes on `/reports` with **CSV download** (`/reports/export.csv`) and print-ready PDF export.
 
 ---
 
@@ -14,87 +25,84 @@ Instead of acting like a stateless chatbot that forgets every closed ticket, Cyb
 Analyst Browser (HTML5 + Bootstrap 5 + Chart.js)
         │
         ▼
-Flask Web Application (app.py)
-  ├── routes/dashboard.py   (Dashboard, Analytics, Tenant Settings)
-  ├── routes/incidents.py   (Incident CRUD, Search/Filter, Report Upload)
-  └── routes/agent.py       (AI Investigation, Memory Explorer, Feedback)
+Flask Web Server (app.py, /health)
+  ├── routes/dashboard.py   (Overview, Reports, CSV Export, Settings)
+  ├── routes/incidents.py   (Incident CRUD, Search/Filter, File Upload, Demo Loader)
+  └── routes/agent.py       (AI Investigation, Follow-up Q&A, Memory Insights, Feedback)
         │
         ├── services/incident_service.py  ──► SQLite (models/database.py)
         ├── services/hindsight_service.py ──► Hindsight Cloud (retain / recall / reflect)
-        └── services/ai_service.py        ──► Groq API (openai/gpt-oss-120b + fallback)
+        └── services/ai_service.py        ──► Groq API (openai/gpt-oss-120b + qwen/qwen3-32b)
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the full architecture diagram and security design.
+See [docs/architecture.md](docs/architecture.md) for detailed architecture and security guardrails.
 
 ---
 
-## Prerequisites & Setup Checklist
+## Technology Stack
 
-1. **Python 3.11+** (tested on Python 3.13.9) and **Git**
-2. **Hindsight Cloud Account** (Mandatory)
-   - Sign up at [https://ui.hindsight.vectorize.io](https://ui.hindsight.vectorize.io)
-   - Apply promo code `MEMHACK1218` in **Billing** for $50 free credits
-   - Create an API key under **Settings → API Keys**
-3. **Groq API Key**
-   - Sign up at [https://console.groq.com/](https://console.groq.com/) and create a free API key
-   - Default model: `openai/gpt-oss-120b` (automatic fallback: `qwen/qwen3-32b`)
-4. **Band AI Desktop** (Mandatory per official event requirements)
-   - Download and install Band AI Desktop from [https://www.band.ai/](https://www.band.ai/)
+- **Backend:** Python 3.11+ (tested on 3.13.9), Flask 3.1.3, Gunicorn (Linux production)
+- **Database:** SQLite (`data/cybersage.db`)
+- **Persistent Memory:** Hindsight (`hindsight-client==1.3.2`)
+- **AI Inference:** Groq (`groq==1.7.0`)
+- **Frontend:** HTML5, CSS3, Bootstrap 5.3.3, Bootstrap Icons, Chart.js 4.4.3
 
 ---
 
-## Installation & Running Locally
+## Installation & Setup
 
+### 1. Prerequisites & Required Tools
+- **Python 3.11+** and **Git**
+- **Hindsight Cloud Account:** Sign up at [https://ui.hindsight.vectorize.io](https://ui.hindsight.vectorize.io), apply promo code `MEMHACK1218` in **Billing** for $50 credits, and create an API key in **Settings → API Keys**.
+- **Groq API Key:** Create a free key at [https://console.groq.com/](https://console.groq.com/).
+- **Band AI Desktop:** Required companion desktop workspace from [https://www.band.ai/](https://www.band.ai/).
+
+### 2. Local Setup
 ```powershell
-# 1. Create & activate virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 2. Install dependencies
 pip install -r requirements.txt
-
-# 3. Configure environment variables
 copy .env.example .env
-# Edit .env and paste your real HINDSIGHT_API_KEY and GROQ_API_KEY
 ```
+Edit `.env` and set your real `HINDSIGHT_API_KEY` and `GROQ_API_KEY`. (Never commit `.env`—it is excluded by `.gitignore`.)
 
-Start the SOC Dashboard:
-
+### 3. Run the Application
 ```powershell
 .\.venv\Scripts\python.exe app.py
 ```
-
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 
 ---
 
-## Before-and-After Memory Demonstration (3-Incident Flow)
+## How Hindsight Memory Works in CyberSage
 
-1. **Incident 1 (`INC-001`) — Baseline (Empty Memory):**
-   - Click **Load Demo INC-001** on the Dashboard (simulated suspicious login from `192.0.2.45`).
-   - Click **Analyze with Hindsight Memory**. Hindsight `recall()` returns 0 prior memories (`initial_no_memory`).
-   - Use **Fill Simulated Outcome** and click **Verify & Retain to Hindsight** to store the confirmed root cause (`Compromised credentials`) and resolution steps via `client.retain()`.
-2. **Incident 2 (`INC-002`) — Recall & Influence:**
-   - Click **Load Demo INC-002** (another account with repeated failed logins + unusual off-hours login from `192.0.2.88`).
-   - Click **Analyze with Hindsight Memory**. CyberSage calls `client.recall()` and `client.reflect()`, retrieves `INC-001`, highlights similarities/differences, and warns the analyst not to assume the exact same root cause without verification.
-3. **Incident 3 (`INC-003`) — Accumulated Experience:**
-   - Retain `INC-002`, load `INC-003` (off-hours credential burst + OAuth token replay), and run **Analyze with Hindsight Memory** to see accumulated multi-incident reflection across prior cases.
+1. **Incident Analysis (`INC-001`):** With an empty tenant bank, `client.recall()` returns 0 matches and CyberSage generates a baseline triage report.
+2. **Analyst Verification & Retain:** After confirming findings and resolution steps, the analyst clicks **Verify & Retain to Hindsight**, which calls `client.retain()` with structured metadata and `update_mode="replace"`.
+3. **Recall & Reflect (`INC-002` / `INC-003`):** When a related alert arrives, `client.recall()` retrieves `INC-001` and `client.reflect()` synthesizes recurring patterns. Groq combines current indicators with recalled history while explicitly warning analysts not to assume identical root causes without verification.
 
 ---
 
-## Running Tests & Live Verification
+## Demo Commands, Testing & Deployment
 
-Run automated unit and route tests:
+- **Seed / Reset Demo Data:**
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\manage_demo_data.py --seed --all
+  .\.venv\Scripts\python.exe scripts\manage_demo_data.py --reset-demo
+  ```
+- **Run Automated Tests (16 unit, route, & security tests):**
+  ```powershell
+  .\.venv\Scripts\pytest.exe -v
+  ```
+- **Run Live End-to-End QA (Hindsight Tests 1–5 + all 6 AI categories):**
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\qa_live_suite.py
+  ```
+- **Documentation:** See [docs/testing.md](docs/testing.md), [docs/deployment.md](docs/deployment.md), and [docs/demo_and_content_kit.md](docs/demo_and_content_kit.md).
 
-```powershell
-.\.venv\Scripts\pytest.exe -v
-```
+---
 
-Run live end-to-end verification against Hindsight Cloud + Groq (requires `.env` keys):
+## Current Limitations
 
-```powershell
-.\.venv\Scripts\python.exe scripts\verify_live_memory.py
-```
-
-See [docs/testing.md](docs/testing.md) for the full validation checklist and [docs/demo_and_content_kit.md](docs/demo_and_content_kit.md) for the demo script, video script, and submission content drafts.
-
+- **Single-Analyst Session Workspace:** Authentication and multi-user RBAC are not implemented; workspaces are separated by tenant ID in session/settings.
+- **Advisory Only & Simulated Telemetry:** Designed for simulated/uploaded reports and human-in-the-loop triage rather than live SIEM webhooks or automated firewall execution.
+- **SQLite Storage:** Local SQLite persistence requires an attached persistent volume if deployed to container hosting (see [docs/deployment.md](docs/deployment.md)).

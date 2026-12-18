@@ -100,6 +100,45 @@
       "timestamp": "2026-12-15T04:10:00Z",
       "observations": "Transfer occurred in 60-second periodic bursts. Build logs show no scheduled artifact upload at 04:10 UTC.",
       "suggested_outcome": null
+    },
+    {
+      "incident_id": "INC-006",
+      "title": "High-rate SSH brute-force attempts targeting bastion-gw-01",
+      "category": "Brute-Force Attack",
+      "description": "[SIMULATED] Bastion host bastion-gw-01 (198.51.100.9) logged 420 failed SSH authentication attempts across 8 usernames over 12 minutes from 192.0.2.155.",
+      "source_ip": "192.0.2.155",
+      "destination_ip": "198.51.100.9",
+      "affected_entity": "bastion-gw-01 (SSH Gateway)",
+      "severity": "High",
+      "timestamp": "2026-12-16T05:22:00Z",
+      "observations": "All attempts failed due to key-only SSH enforcement; fail2ban rate alerts triggered.",
+      "suggested_outcome": null
+    },
+    {
+      "incident_id": "INC-007",
+      "title": "Periodic DNS tunneling-like queries from app-node-07",
+      "category": "Suspicious Network Traffic",
+      "description": "[SIMULATED] Internal DNS resolver flagged 1,400 high-entropy TXT record lookups from app-node-07 (198.51.100.70) toward external nameserver 203.0.113.99.",
+      "source_ip": "198.51.100.70",
+      "destination_ip": "203.0.113.99",
+      "affected_entity": "app-node-07 (Payments Worker)",
+      "severity": "High",
+      "timestamp": "2026-12-16T11:45:00Z",
+      "observations": "Subdomain labels are 48-character hex strings queried every 5 seconds.",
+      "suggested_outcome": null
+    },
+    {
+      "incident_id": "INC-008",
+      "title": "Unsigned dropper binary detected on developer laptop LT-219",
+      "category": "Malware Alert",
+      "description": "[SIMULATED] Endpoint telemetry on LT-219 detected an unsigned executable 'sync_helper_sim.exe' spawned from Temp directory attempting outbound TLS handshake to 203.0.113.180.",
+      "source_ip": "198.51.100.219",
+      "destination_ip": "203.0.113.180",
+      "affected_entity": "LT-219 (m.reddy@sim-corp.example)",
+      "severity": "Critical",
+      "timestamp": "2026-12-17T08:30:00Z",
+      "observations": "Process quarantined by EDR sensor; scheduled task creation attempt logged.",
+      "suggested_outcome": null
     }
   ]
 }
