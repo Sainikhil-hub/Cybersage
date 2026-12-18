@@ -97,3 +97,4 @@ Run live end-to-end verification against Hindsight Cloud + Groq (requires `.env`
 ```
 
 See [docs/testing.md](docs/testing.md) for the full validation checklist and [docs/demo_and_content_kit.md](docs/demo_and_content_kit.md) for the demo script, video script, and submission content drafts.
+
